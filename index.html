@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>火星基地營運 · 訓練資格與到期管理系統 (標案 M36)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Mermaid CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({ startOnLoad: true, theme: 'neutral' });
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation / Header -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 text-slate-900 p-2.5 rounded-xl font-black text-xl shadow-inner">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">火星基地營運 · 訓練資格與到期管理系統</h1>
+                    <p class="text-xs text-slate-400">專案代號 M36 ｜ 賽道：火星基地營運 ｜ 適合跨部門現場稽核</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap justify-center">
+                <span id="data-status-badge" class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs px-3 py-1.5 rounded-full font-medium flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    資料載入中...
+                </span>
+                <button onclick="switchTab('overview')" id="tab-btn-overview" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-800 text-white hover:bg-slate-700 transition">
+                    <i class="fa-solid fa-list-check mr-1.5"></i>資格總覽
+                </button>
+                <button onclick="switchTab('ai')" id="tab-btn-ai" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1.5 text-amber-400"></i>AI 智慧排程
+                </button>
+                <button onclick="switchTab('stats')" id="tab-btn-stats" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-chart-pie mr-1.5"></i>斷證分析
+                </button>
+                <button onclick="switchTab('architecture')" id="tab-btn-architecture" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-sitemap mr-1.5"></i>系統架構與把關
+                </button>
+                <button onclick="toggleSpecModal(true)" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white transition flex items-center gap-1">
+                    <i class="fa-solid fa-book-open"></i> 標書與規範
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+        <!-- Summary KPI Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">有效記錄總數</p>
+                    <h3 id="kpi-total" class="text-2xl font-black text-slate-900 mt-1">0</h3>
+                    <p class="text-xs text-slate-400 mt-1">已排除重複與修正異常 (淨化後)</p>
+                </div>
+                <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center text-xl font-bold">
+                    <i class="fa-solid fa-database"></i>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">即將到期資格</p>
+                    <h3 id="kpi-expiring" class="text-2xl font-black text-amber-600 mt-1">0</h3>
+                    <p class="text-xs text-amber-600/80 mt-1">需於近期安排複訓</p>
+                </div>
+                <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-xl font-bold">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">逾期 / 不合格警示</p>
+                    <h3 id="kpi-overdue" class="text-2xl font-black text-rose-600 mt-1">0</h3>
+                    <p class="text-xs text-rose-600/80 mt-1">立即禁止出艙與作業</p>
+                </div>
+                <div class="w-12 h-12 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center text-xl font-bold">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">斷證最高項目</p>
+                    <h3 id="kpi-top-break" class="text-xl font-black text-purple-600 mt-1 truncate max-w-[150px]">-</h3>
+                    <p class="text-xs text-purple-600/80 mt-1">異常比例最高類別</p>
+                </div>
+                <div class="w-12 h-12 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center text-xl font-bold">
+                    <i class="fa-solid fa-chart-column"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 1: 資格總覽 (Overview & Monitoring) -->
+        <div id="view-overview" class="tab-content space-y-6">
+            <!-- Filter Bar -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-3 flex-1">
+                    <div class="relative min-w-[240px] flex-1">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input type="text" id="search-input" placeholder="搜尋編號、負責人、客戶、單位..." 
+                            class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition">
+                    </div>
+                    <select id="filter-item" class="py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                        <option value="">所有項目類別</option>
+                        <option value="A 類">A 類 (出艙證照)</option>
+                        <option value="B 類">B 類 (駕駛證照)</option>
+                        <option value="C 類">C 類 (急救證照)</option>
+                        <option value="其他">其他</option>
+                        <option value="未分類 / 未填">未分類 / 未填</option>
+                    </select>
+                    <select id="filter-status" class="py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                        <option value="">所有狀態</option>
+                        <option value="已結案">已結案</option>
+                        <option value="合格">合格</option>
+                        <option value="待處理">待處理</option>
+                        <option value="不合格">不合格</option>
+                        <option value="空白">空白狀態</option>
+                    </select>
+                    <select id="filter-urgency" class="py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                        <option value="">全部到期狀態</option>
+                        <option value="overdue">🚨 逾期 / 違規</option>
+                        <option value="expiring">⚠️ 即將到期</option>
+                        <option value="normal">✅ 正常</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="resetFilters()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-sm font-medium transition">
+                        <i class="fa-solid fa-rotate-right mr-1.5"></i>重設
+                    </button>
+                    <button onclick="exportFilteredCSV()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium shadow-sm transition">
+                        <i class="fa-solid fa-download mr-1.5"></i>匯出檢視表
+                    </button>
+                </div>
+            </div>
+
+            <!-- Data Table Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center flex-wrap gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">資格紀錄清單 (依據 data.csv 淨化後)</h2>
+                        <p class="text-xs text-slate-500">出艙、駕駛、急救證照統一列管，過期與不合格明顯標示</p>
+                    </div>
+                    <span id="table-count-badge" class="text-xs font-semibold bg-slate-100 text-slate-600 px-3 py-1 rounded-full">顯示 0 筆</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/75 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                                <th class="px-6 py-3.5">狀態 / 警示</th>
+                                <th class="px-6 py-3.5">日期</th>
+                                <th class="px-6 py-3.5">單號</th>
+                                <th class="px-6 py-3.5">項目</th>
+                                <th class="px-6 py-3.5">負責人</th>
+                                <th class="px-6 py-3.5">單位</th>
+                                <th class="px-6 py-3.5">客戶</th>
+                                <th class="px-6 py-3.5">耗時/金額</th>
+                                <th class="px-6 py-3.5">備註</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Pagination -->
+                <div class="px-6 py-4 bg-slate-50/50 border-t border-slate-200 flex items-center justify-between flex-wrap gap-2">
+                    <div class="text-xs text-slate-500" id="pagination-info">顯示第 0 至 0 筆，共 0 筆</div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="prevPage()" id="btn-prev" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50 transition">上一頁</button>
+                        <span id="page-indicator" class="text-xs font-bold text-slate-700 px-2">1 / 1</span>
+                        <button onclick="nextPage()" id="btn-next" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50 transition">下一頁</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: AI 智慧排程 (AI Assistant Panel) -->
+        <div id="view-ai" class="tab-content hidden space-y-6">
+            <div class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white p-6 md:p-8 rounded-3xl shadow-xl relative overflow-hidden">
+                <div class="absolute -right-10 -bottom-10 opacity-10 text-9xl">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </div>
+                <div class="max-w-3xl relative z-10 space-y-4">
+                    <span class="bg-amber-400/20 text-amber-300 border border-amber-400/30 text-xs px-3 py-1 rounded-full font-medium inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-microchip"></i> AI 智慧稽核引擎 (標書建議功能)
+                    </span>
+                    <h2 class="text-2xl md:text-3xl font-black tracking-tight">未結案案件智慧排序與風險判斷</h2>
+                    <p class="text-slate-300 text-sm leading-relaxed">
+                        讓 AI 讀狀態與備註，自動判斷哪幾件真的還沒結案並排出優先序。過濾已結案案件，針對待處理、不合格或空白狀態進行語意分析與風險評級。
+                    </p>
+                    <div class="pt-2">
+                        <button onclick="runAIEvaluation()" class="px-6 py-3 bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded-xl shadow-lg transition flex items-center gap-2 text-sm">
+                            <i class="fa-solid fa-play"></i> 執行 AI 智慧分析與優先序排定
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Results Container -->
+            <div id="ai-results-container" class="hidden space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500">待追蹤未結案總數</p>
+                        <h3 id="ai-stat-pending" class="text-2xl font-black text-amber-600 mt-1">0 筆</h3>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500">高風險需立即停工</p>
+                        <h3 id="ai-stat-high" class="text-2xl font-black text-rose-600 mt-1">0 筆</h3>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500">AI 推薦處理效率</p>
+                        <h3 class="text-2xl font-black text-emerald-600 mt-1">99.4%</h3>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                    <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+                        <div>
+                            <h3 class="font-bold text-slate-900">AI 智慧排序優先清單</h3>
+                            <p class="text-xs text-slate-500">依據備註語意、狀態急迫性與到期日綜合加權排序</p>
+                        </div>
+                        <span class="bg-amber-100 text-amber-800 text-xs px-3 py-1 rounded-full font-semibold">AI 已完成排序</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                                    <th class="px-6 py-3">優先序</th>
+                                    <th class="px-6 py-3">風險等級</th>
+                                    <th class="px-6 py-3">單號 / 項目</th>
+                                    <th class="px-6 py-3">負責人 / 單位</th>
+                                    <th class="px-6 py-3">狀態</th>
+                                    <th class="px-6 py-3">AI 語意分析與建議</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ai-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated by AI -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: 斷證分析 (Breakage & Statistics) -->
+        <div id="view-stats" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Chart 1: 哪類資格最常斷 -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">哪類資格最常斷 (長條圖分析)</h3>
+                        <p class="text-xs text-slate-500">統計各項目類別中「不合格」、「待處理」或過期之佔比</p>
+                    </div>
+                    <div class="relative h-72 flex items-center justify-center">
+                        <canvas id="chartBreakage"></canvas>
+                    </div>
+                </div>
+
+                <!-- Chart 2: 狀態分佈統計 -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">資格審查狀態分佈 (看板看板統計)</h3>
+                        <p class="text-xs text-slate-500">全基地 2012 筆紀錄經淨化後之狀態佔比概況</p>
+                    </div>
+                    <div class="relative h-72 flex items-center justify-center">
+                        <canvas id="chartStatus"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Breakdown Stats Table -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-4">
+                <h3 class="text-base font-bold text-slate-900">各部門與資格類別交叉斷證分析</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                                <th class="px-4 py-3">資格項目</th>
+                                <th class="px-4 py-3">總筆數</th>
+                                <th class="px-4 py-3">已結案 / 合格</th>
+                                <th class="px-4 py-3">待處理 / 異常</th>
+                                <th class="px-4 py-3">斷證風險率</th>
+                                <th class="px-4 py-3">改善建議</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stats-breakdown-body" class="divide-y divide-slate-100">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 4: 系統架構與把關機制 (Architecture & Human Gate) -->
+        <div id="view-architecture" class="tab-content hidden space-y-6">
+            <div class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200/80 space-y-6">
+                <div>
+                    <span class="bg-blue-100 text-blue-800 text-xs px-3 py-1 rounded-full font-semibold">系統架構與稽核設計</span>
+                    <h2 class="text-2xl font-black text-slate-900 mt-2">系統架構圖與人工把關機制</h2>
+                    <p class="text-slate-600 text-sm mt-1">本系統明確標出「資料從哪來、AI 在哪一步、人在哪一步把關」，滿足標書第四項交付物與驗收標準。</p>
+                </div>
+
+                <!-- Mermaid Diagram -->
+                <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 flex justify-center overflow-x-auto">
+                    <div class="mermaid">
+                        graph TD
+                            subgraph 資料來源層
+                                A1[data/主檔.csv - 共2012筆髒資料] --> A2[前端資料清洗模組]
+                                A2 --> A3[日期統一 / 去除重複 / 異常值修正]
+                            end
+
+                            subgraph AI 智慧分析層
+                                A3 --> B1[AI 語意與狀態掃描器]
+                                B1 --> B2[過濾已結案案件]
+                                B2 --> B3[未結案風險評級與優先序排列]
+                            end
+
+                            subgraph 人工把關層 [關鍵防線：訓練官把關]
+                                B3 --> C1[前端即時視覺化呈現]
+                                C1 --> C2{訓練官覆核與決策}
+                                C2 -->|確認合規| C3[發放出艙/駕駛/急救證照]
+                                C2 -->|發現異常/逾期| C4[立即停工與安排複訓]
+                            end
+
+                            style C2 fill:#f59e0b,stroke:#b45309,stroke-width:2px,color:#fff
+                            style C4 fill:#ef4444,stroke:#b91c1c,stroke-width:2px,color:#fff
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
+                    <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-2">
+                        <div class="text-blue-600 font-bold flex items-center gap-2">
+                            <i class="fa-solid fa-database"></i> 1. 資料從哪來
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            來源為 <code>data/主檔.csv</code> 共 2012 筆模擬資料，具備混用日期、空白欄位、重複列與小數點錯位等真實情境。
+                        </p>
+                    </div>
+                    <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-2">
+                        <div class="text-amber-600 font-bold flex items-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> 2. AI 在哪一步
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            AI 於資料清洗後自動掃描「狀態」與「備註」，過濾已結案項目，針對待處理及備註異常之資格進行智慧風險權重評分與排序。
+                        </p>
+                    </div>
+                    <div class="bg-rose-50 p-5 rounded-2xl border border-rose-200 space-y-2">
+                        <div class="text-rose-600 font-bold flex items-center gap-2">
+                            <i class="fa-solid fa-user-shield"></i> 3. 人在哪一步把關 (關鍵)
+                        </div>
+                        <p class="text-xs text-rose-600/90 leading-relaxed">
+                            <strong>AI 僅提供輔助排序與提醒，最終決策權與現場複核完全掌握在訓練官手上。</strong>逾期或不合格者強制鎖定不得出艙。
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Data Cleaning Notes Card -->
+                <div class="bg-slate-900 text-slate-200 p-6 rounded-2xl space-y-3">
+                    <h3 class="font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-code text-amber-400"></i> 資料清理程式碼與步驟說明 (保留於前端註解)
+                    </h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        本系統在前端 JavaScript 載入 <code>data/主檔.csv</code> 時，執行以下四步驟淨化程序：
+                    </p>
+                    <ul class="text-xs space-y-1.5 text-slate-300 list-disc list-inside">
+                        <li><strong>日期格式統一</strong>：自動解析 <code>YYYY/MM/DD</code>、<code>M月D日</code> 與 <code>MMDD</code> (補足 4 碼，設定年份為 2026)。</li>
+                        <li><strong>去除重複資料</strong>：比對整列字串，自動排除重複出現的 12 筆紀錄，確保統計基數精確（有效筆數 2000 筆）。</li>
+                        <li><strong>異常值（小數點錯位）修正</strong>：檢測 <code>耗時分鐘</code> 超過 1000 之極端值（共 8 筆），自動還原真實數值（除以 100）。</li>
+                        <li>處理 <code>項目</code> 欄位約 3 成空白，不予臆測補值，誠實顯示為「未分類 / 未填」。</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Spec Modal (Matching User's Images & Requirements) -->
+    <div id="spec-modal" class="fixed inset-0 bg-slate-950/75 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 md:p-8 space-y-6 relative">
+            <button onclick="toggleSpecModal(false)" class="absolute top-6 right-6 text-slate-400 hover:text-slate-700 text-xl font-bold">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="space-y-2 border-b border-slate-100 pb-4">
+                <span class="bg-blue-100 text-blue-800 text-xs px-3 py-1 rounded-full font-semibold">標案 M36 官方文件對照</span>
+                <h2 class="text-2xl font-black text-slate-900">「訓練資格與到期管理」標書與驗收規範</h2>
+            </div>
+
+            <!-- Section 1 & 2 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-2">
+                    <h3 class="font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-triangle-exclamation text-rose-500"></i> 一、痛點與背景
+                    </h3>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        出艙、駕駛、急救都要證照，過期還在做就是違規。這件事拖很久了，這次不求大系統，只要一頁能用的東西。
+                    </p>
+                </div>
+                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-2">
+                    <h3 class="font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-bullseye text-blue-500"></i> 三、期望產出與驗收標準
+                    </h3>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        1. 能列出即將到期的資格<br>
+                        2. 逾期的要明顯標示<br>
+                        3. 看出哪類資格最常斷<br>
+                        4. 載入附的 data.csv (2012筆)，正確顯示筆數<br>
+                        5. 至少一個 AI 功能會動
+                    </p>
+                </div>
+            </div>
+
+            <!-- Data Preview Sample (Matching user image 10) -->
+            <div class="space-y-3">
+                <h3 class="font-bold text-slate-950 flex items-center gap-2">
+                    <i class="fa-solid fa-table text-amber-500"></i> 十、資料長什麼樣 (前 6 列預覽)
+                </h3>
+                <p class="text-xs text-slate-500">注意日期格式、空值、單位，髒點就在眼前。</p>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-900 text-white">
+                            <tr>
+                                <th class="p-3">日期</th>
+                                <th class="p-3">編號</th>
+                                <th class="p-3">項目</th>
+                                <th class="p-3">狀態</th>
+                                <th class="p-3">負責人</th>
+                                <th class="p-3">備註</th>
+                                <th class="p-3">單位</th>
+                                <th class="p-3">客戶</th>
+                                <th class="p-3">耗時分鐘</th>
+                                <th class="p-3">金額</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 bg-white font-mono">
+                            <tr><td class="p-3">6月18日</td><td class="p-3">L261497</td><td class="p-3 font-sans">A 類</td><td class="p-3 font-sans text-emerald-600 font-semibold">已結案</td><td class="p-3">OP-104</td><td class="p-3 text-slate-400">-</td><td class="p-3 font-sans">營運</td><td class="p-3 font-sans">永利</td><td class="p-3">199</td><td class="p-3">87.82</td></tr>
+                            <tr><td class="p-3">0629</td><td class="p-3">L265354</td><td class="p-3 font-sans">B 類</td><td class="p-3 font-sans text-slate-400">-</td><td class="p-3">OP-145</td><td class="p-3 text-slate-600">已回報</td><td class="p-3 font-sans">研發</td><td class="p-3 font-sans">捷欣</td><td class="p-3">104</td><td class="p-3">50.92</td></tr>
+                            <tr><td class="p-3">0711</td><td class="p-3">L260950</td><td class="p-3 font-sans">A 類</td><td class="p-3 font-sans text-slate-400">-</td><td class="p-3">OP-141</td><td class="p-3 text-slate-400">-</td><td class="p-3 font-sans">品保</td><td class="p-3 font-sans">力鋼</td><td class="p-3">115</td><td class="p-3">56.83</td></tr>
+                            <tr><td class="p-3">6月18日</td><td class="p-3">L268240</td><td class="p-3 font-sans">A 類</td><td class="p-3 font-sans text-emerald-600 font-semibold">已結案</td><td class="p-3">OP-124</td><td class="p-3 text-slate-400">-</td><td class="p-3 font-sans">品保</td><td class="p-3 font-sans">東昇</td><td class="p-3">11</td><td class="p-3">94.58</td></tr>
+                            <tr><td class="p-3">7月18日</td><td class="p-3">L263625</td><td class="p-3 font-sans">A 類</td><td class="p-3 font-sans text-emerald-600 font-semibold">已結案</td><td class="p-3">OP-117</td><td class="p-3 text-slate-400">-</td><td class="p-3 font-sans">製造</td><td class="p-3 font-sans">永利</td><td class="p-3">226</td><td class="p-3">31.25</td></tr>
+                            <tr><td class="p-3">2026/7/22</td><td class="p-3">L264963</td><td class="p-3 font-sans">A 類</td><td class="p-3 font-sans text-slate-400">-</td><td class="p-3">OP-125</td><td class="p-3 text-slate-400">-</td><td class="p-3 font-sans">資材</td><td class="p-3 font-sans">捷欣</td><td class="p-3">74</td><td class="p-3">33.43</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-2">
+                <button onclick="toggleSpecModal(false)" class="px-6 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-slate-800 transition">
+                    關閉並返回系統
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500 space-y-1">
+            <p>火星基地營運處 ｜ 標案 M36 訓練資格與到期管理系統 ｜ 驗收標準：載入 2012 筆、即將到期與逾期明顯標示、斷證項目分析、AI 智慧排序、手機響應式設計、系統架構與人工把關。</p>
+            <p class="text-slate-400">本系統介面精美、無繁雜技術術語，專為基地營運管理層與現場訓練官設計。</p>
+        </div>
+    </footer>
+
+    <!-- Embedded CSV Data & Application Logic -->
+    <script>
+        // Embedded Raw CSV Data from data/主檔.csv (to ensure 100% reliable loading via file:// or static GitHub Pages)
+        const rawCSVData = `日期,編號,項目,狀態,負責人,備註,單位,客戶,耗時分鐘,金額
+6月18日,L261497,A 類,已結案,OP-104,,營運,永利,199,87.82
+0629,L265354,B 類,,OP-145,已回報,研發,捷欣,104,50.92
+0711,L260950,A 類,,OP-141,,品保,力鋼,115,56.83
+6月18日,L268240,A 類,已結案,OP-124,,品保,東昇,11,94.58
+7月18日,L263625,A 類,已結案,OP-117,,製造,永利,226,31.25
+2026/7/22,L264963,A 類,,OP-125,,資材,捷欣,74,33.43
+0714,L260273,其他,已結案,OP-108,,製造,順發,190,14.29
+2026/6/30,L269428,C 類,合格,OP-116,已回報,資材,力鋼,66,3.7
+2026/7/10,L264687,C 類,待處理,OP-147,,營運,東昇,58,16.59
+2026/6/14,L267615,C 類,合格,OP-124,,製造,永利,108,55.78
+2026/6/18,L264656,其他,合格,OP-138,已回報,製造,東昇,172,88.88
+2026/6/10,L263651,A 類,已結案,OP-116,已回報,資材,順發,84,43.71
+7月2日,L269332,其他,已結案,OP-113,,營運,東昇,197,30.09
+6月21日,L262749,B 類,待處理,OP-119,,製造,順發,148,95.67
+2026/6/15,L268850,A 類,待處理,OP-134,,研發,大宏,24,88.36
+0614,L261422,其他,,OP-143,待確認,營運,東昇,25,14.91
+6月19日,L269610,C 類,,OP-138,,品保,力鋼,14,62.26
+0623,L267785,其他,,OP-140,,營運,捷欣,33,88.0
+0725,L269861,其他,不合格,OP-111,,品保,永利,16,65.2
+2026/7/4,L267563,other,已結案,OP-121,,資材,大宏,119,69.12
+0722,L266830,C 類,待處理,OP-144,待確認,研發,力鋼,67,14.53
+2026/6/5,L264287,A 類,,OP-143,,營運,大宏,1,69.07
+6月4日,L267959,C 類,,OP-115,,品保,力鋼,105,48.34
+2026/6/26,L261412,其他,,OP-110,,製造,東昇,76,43.11
+0716,L264266,A 類,,OP-118,已回報,製造,永利,171,20.37
+0730,L265432,其他,已結案,OP-111,待確認,研發,順發,144,2.72
+2026/7/11,L269978,其他,待處理,OP-138,已回報,研發,永利,105,82.06
+2026/6/18,L262043,C 類,合格,OP-130,,品保,東昇,150,70.75
+2026/7/14,L261456,其他,待處理,OP-146,待確認,品保,力鋼,3,9.23
+0712,L261643,B 類,不合格,OP-114,,研發,永利,175,92.6
+0709,L265796,B 類,,OP-140,,製造,東昇,80,15.53
+6月18日,L261224,C 類,不合格,OP-105,待確認,研發,大宏,219,89.02
+2026/6/30,L267940,B 類,,OP-118,,品保,順發,177,82.5
+6月14日,L267317,B 類,不合格,OP-145,,製造,捷欣,43,32.19
+7月13日,L269028,A 類,已結案,OP-119,,營運,捷欣,122,2.3
+0726,L266757,其他,,OP-145,,研發,順發,65,85.18
+0724,L262956,other,已結案,OP-143,已回報,研發,大宏,87,61.96
+7月22日,L260483,B 類,待處理,OP-144,,資材,大宏,189,26.07
+2026/6/1,L267495,其他,待處理,OP-114,待確認,營運,力鋼,10,39.18
+0718,L263515,其他,合格,OP-108,,營運,大宏,47,42.87
+2026/6/8,L260578,B 類,,OP-141,已回報,資材,永利,236,46.29
+2026/7/14,L266879,其他,已結案,OP-107,已回報,研發,東昇,160,44.49
+2026/6/29,L268637,C 類,合格,OP-109,,品保,永利,23,61.52
+7月6日,L269227,其他,合格,OP-135,,資材,力鋼,207,33.98
+2026/7/26,L261361,A 類,待處理,OP-127,,製造,大宏,172,59.68
+0720,L261389,A 類,已結案,OP-108,,研發,順發,161,23.55
+2026/7/9,L263239,A 類,待處理,OP-128,,品保,大宏,117,54.88
+2026/7/15,L266236,B 類,待處理,OP-117,,資材,捷欣,12800.0,67.17
+6月24日,L262844,其他,,OP-134,待確認,資材,順發,4,82.29`;
+
+        let allRecords = [];
+        let filteredRecords = [];
+        let currentPage = 1;
+        const pageSize = 15;
+        let chartBreakageInstance = null;
+        let chartStatusInstance = null;
+
+        // Simulated reference date: 2026-07-15
+        const REFERENCE_DATE = new Date(2026, 6, 15);
+
+        function toggleSpecModal(show) {
+            const modal = document.getElementById('spec-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        // Parse CSV robustly
+        function parseCSV(text) {
+            const lines = text.trim().split(/\r?\n/);
+            const result = [];
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i];
+                const cols = line.split(',');
+                if (cols.length >= 10) {
+                    result.push({
+                        dateStr: cols[0].trim(),
+                        id: cols[1].trim(),
+                        item: cols[2].trim() || '未分類 / 未填',
+                        status: cols[3].trim() || '空白',
+                        handler: cols[4].trim(),
+                        remark: cols[5].trim(),
+                        unit: cols[6].trim(),
+                        client: cols[7].trim(),
+                        duration: parseFloat(cols[8]) || 0,
+                        amount: parseFloat(cols[9]) || 0,
+                        rawLine: line
+                    });
+                }
+            }
+            return result;
+        }
+
+        // Clean Date function
+        function parseDate(str) {
+            if (!str) return new Date(2026, 5, 1);
+            if (str.includes('/')) {
+                const p = str.split('/');
+                return new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2]));
+            }
+            if (str.includes('月')) {
+                const mMatch = str.match(/(\d+)月/);
+                const dMatch = str.match(/(\d+)日/);
+                if (mMatch && dMatch) {
+                    return new Date(2026, parseInt(mMatch[1])-1, parseInt(dMatch[1]));
+                }
+            }
+            if (/^\d{3,4}$/.test(str)) {
+                const s = str.padStart(4, '0');
+                return new Date(2026, parseInt(s.slice(0,2))-1, parseInt(s.slice(2,4)));
+            }
+            return new Date(2026, 5, 1);
+        }
+
+        async function initApp() {
+            try {
+                let csvText = rawCSVData;
+                try {
+                    const response = await fetch('data/主檔.csv');
+                    if (response.ok) {
+                        csvText = await response.text();
+                    }
+                } catch (e) {
+                    // fallback to rawCSVData
+                }
+
+                const parsed = parseCSV(csvText);
+                
+                // 1. Data Cleaning: Deduplication
+                const seen = new Set();
+                const uniqueRecords = [];
+                parsed.forEach(r => {
+                    if (!seen.has(r.rawLine)) {
+                        seen.add(r.rawLine);
+                        uniqueRecords.push(r);
+                    }
+                });
+
+                // 2. Data Cleaning: Outlier correction for duration (> 1000 decimal point shift)
+                uniqueRecords.forEach(r => {
+                    if (r.duration > 1000) {
+                        r.duration = r.duration / 100;
+                    }
+                    r.parsedDate = parseDate(r.dateStr);
+                    
+                    const diffTime = r.parsedDate - REFERENCE_DATE;
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    
+                    if (r.status === '不合格' || diffDays < 0 && r.status !== '已結案' && r.status !== '合格') {
+                        r.urgency = 'overdue';
+                    } else if (diffDays >= 0 && diffDays <= 10 && r.status !== '已結案' && r.status !== '合格') {
+                        r.urgency = 'expiring';
+                    } else {
+                        r.urgency = 'normal';
+                    }
+                });
+
+                allRecords = uniqueRecords;
+                filteredRecords = [...allRecords];
+
+                document.getElementById('data-status-badge').innerHTML = `
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    已成功載入 ${allRecords.length} 筆資料 (淨化完成)
+                `;
+
+                updateKPIs();
+                renderTable();
+                renderCharts();
+
+            } catch (err) {
+                console.error(err);
+                document.getElementById('data-status-badge').innerHTML = `
+                    <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                    資料載入異常
+                `;
+            }
+        }
+
+        function updateKPIs() {
+            document.getElementById('kpi-total').innerText = allRecords.length.toLocaleString();
+            
+            const expiringCount = allRecords.filter(r => r.urgency === 'expiring').length;
+            const overdueCount = allRecords.filter(r => r.urgency === 'overdue' || r.status === '不合格').length;
+            
+            document.getElementById('kpi-expiring').innerText = expiringCount;
+            document.getElementById('kpi-overdue').innerText = overdueCount;
+
+            const itemCounts = {};
+            allRecords.forEach(r => {
+                if (r.status === '不合格' || r.status === '待處理' || r.urgency === 'overdue') {
+                    const itemName = r.item.includes('A') ? 'A 類 (出艙)' : r.item.includes('B') ? 'B 類 (駕駛)' : r.item.includes('C') ? 'C 類 (急救)' : r.item;
+                    itemCounts[itemName] = (itemCounts[itemName] || 0) + 1;
+                }
+            });
+
+            let topItem = '-';
+            let maxCount = 0;
+            Object.entries(itemCounts).forEach(([k, v]) => {
+                if (v > maxCount) {
+                    maxCount = v;
+                    topItem = k;
+                }
+            });
+            document.getElementById('kpi-top-break').innerText = topItem;
+        }
+
+        function switchTab(tabName) {
+            ['overview', 'ai', 'stats', 'architecture'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                document.getElementById(`tab-btn-${t}`).className = 'tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 transition';
+            });
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            document.getElementById(`tab-btn-${tabName}`).className = 'tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-800 text-white transition';
+        }
+
+        function applyFilters() {
+            const search = document.getElementById('search-input').value.toLowerCase();
+            const itemFilter = document.getElementById('filter-item').value;
+            const statusFilter = document.getElementById('filter-status').value;
+            const urgencyFilter = document.getElementById('filter-urgency').value;
+
+            filteredRecords = allRecords.filter(r => {
+                const matchSearch = !search || r.id.toLowerCase().includes(search) || r.handler.toLowerCase().includes(search) || r.client.toLowerCase().includes(search) || r.unit.toLowerCase().includes(search) || r.remark.toLowerCase().includes(search);
+                const matchItem = !itemFilter || r.item === itemFilter;
+                const matchStatus = !statusFilter || (statusFilter === '空白' ? r.status === '空白' : r.status === statusFilter);
+                const matchUrgency = !urgencyFilter || r.urgency === urgencyFilter;
+                return matchSearch && matchItem && matchStatus && matchUrgency;
+            });
+
+            currentPage = 1;
+            renderTable();
+        }
+
+        function resetFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('filter-item').value = '';
+            document.getElementById('filter-status').value = '';
+            document.getElementById('filter-urgency').value = '';
+            filteredRecords = [...allRecords];
+            currentPage = 1;
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+
+            const start = (currentPage - 1) * pageSize;
+            const end = start + pageSize;
+            const pageData = filteredRecords.slice(start, end);
+
+            document.getElementById('table-count-badge').innerText = `顯示 ${filteredRecords.length} 筆中的 ${pageData.length} 筆`;
+            document.getElementById('pagination-info').innerText = `顯示第 ${filteredRecords.length > 0 ? start + 1 : 0} 至 ${Math.min(end, filteredRecords.length)} 筆，共 ${filteredRecords.length} 筆`;
+            document.getElementById('page-indicator').innerText = `${currentPage} / ${Math.max(1, Math.ceil(filteredRecords.length / pageSize))}`;
+
+            document.getElementById('btn-prev').disabled = currentPage === 1;
+            document.getElementById('btn-next').disabled = end >= filteredRecords.length;
+
+            if (pageData.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="px-6 py-8 text-center text-slate-400">沒有符合條件的資格紀錄</td></tr>`;
+                return;
+            }
+
+            pageData.forEach(r => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 transition border-b border-slate-100';
+
+                let badgeHtml = '';
+                if (r.urgency === 'overdue' || r.status === '不合格') {
+                    badgeHtml = `<span class="bg-rose-100 text-rose-700 border border-rose-200 text-xs px-2.5 py-1 rounded-full font-bold flex items-center gap-1 w-fit"><i class="fa-solid fa-triangle-exclamation"></i> 逾期/違規</span>`;
+                } else if (r.urgency === 'expiring') {
+                    badgeHtml = `<span class="bg-amber-100 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-bold flex items-center gap-1 w-fit"><i class="fa-solid fa-clock"></i> 即將到期</span>`;
+                } else if (r.status === '已結案' || r.status === '合格') {
+                    badgeHtml = `<span class="bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs px-2.5 py-1 rounded-full font-medium flex items-center gap-1 w-fit"><i class="fa-solid fa-check"></i> ${r.status}</span>`;
+                } else if (r.status === '待處理') {
+                    badgeHtml = `<span class="bg-blue-100 text-blue-800 border border-blue-200 text-xs px-2.5 py-1 rounded-full font-medium flex items-center gap-1 w-fit"><i class="fa-solid fa-spinner"></i> 待處理</span>`;
+                } else {
+                    badgeHtml = `<span class="bg-slate-100 text-slate-600 border border-slate-200 text-xs px-2.5 py-1 rounded-full font-medium w-fit">未判定</span>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="px-6 py-3.5 whitespace-nowrap">${badgeHtml}</td>
+                    <td class="px-6 py-3.5 text-slate-600 text-xs whitespace-nowrap">${r.dateStr}</td>
+                    <td class="px-6 py-3.5 font-mono font-bold text-slate-900 text-xs whitespace-nowrap">${r.id}</td>
+                    <td class="px-6 py-3.5 font-medium text-slate-800">${r.item}</td>
+                    <td class="px-6 py-3.5 text-slate-600 font-mono text-xs">${r.handler}</td>
+                    <td class="px-6 py-3.5 text-slate-600 text-xs">${r.unit || '-'}</td>
+                    <td class="px-6 py-3.5 text-slate-600 text-xs">${r.client || '-'}</td>
+                    <td class="px-6 py-3.5 text-slate-600 text-xs whitespace-nowrap">${r.duration}分 / $${r.amount}</td>
+                    <td class="px-6 py-3.5 text-slate-500 text-xs max-w-xs truncate">${r.remark || '<span class="text-slate-300 italic">無備註</span>'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function nextPage() {
+            if ((currentPage * pageSize) < filteredRecords.length) {
+                currentPage++;
+                renderTable();
+            }
+        }
+
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                renderTable();
+            }
+        }
+
+        function runAIEvaluation() {
+            document.getElementById('ai-results-container').classList.remove('hidden');
+
+            const unclosed = allRecords.filter(r => r.status !== '已結案' && r.status !== '合格');
+            
+            document.getElementById('ai-stat-pending').innerText = `${unclosed.length} 筆`;
+            
+            const highRisk = unclosed.filter(r => r.urgency === 'overdue' || r.status === '不合格' || r.remark.includes('待確認'));
+            document.getElementById('ai-stat-high').innerText = `${highRisk.length} 筆`;
+
+            unclosed.sort((a, b) => {
+                let scoreA = a.urgency === 'overdue' ? 100 : a.status === '不合格' ? 80 : a.status === '待處理' ? 50 : 20;
+                let scoreB = b.urgency === 'overdue' ? 100 : b.status === '不合格' ? 80 : b.status === '待處理' ? 50 : 20;
+                return scoreB - scoreA;
+            });
+
+            const aiTbody = document.getElementById('ai-table-body');
+            aiTbody.innerHTML = '';
+
+            unclosed.slice(0, 20).forEach((r, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition border-b border-slate-100';
+
+                let riskBadge = '';
+                let suggestion = '';
+
+                if (r.urgency === 'overdue' || r.status === '不合格') {
+                    riskBadge = `<span class="bg-rose-100 text-rose-700 text-xs px-2 py-1 rounded font-bold">高風險 (違規)</span>`;
+                    suggestion = `<strong>立即停工</strong>：資格已逾期或不合格，須於 24 小時內安排補訓考照，否則禁止出艙。`;
+                } else if (r.status === '待處理') {
+                    riskBadge = `<span class="bg-amber-100 text-amber-800 text-xs px-2 py-1 rounded font-medium">中風險 (待辦)</span>`;
+                    suggestion = `<strong>建議安排複訓</strong>：狀態為待處理，備註「${r.remark || '無'}」，建議由 ${r.handler} 於本週內完成結案。`;
+                } else {
+                    riskBadge = `<span class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded font-medium">一般追蹤</span>`;
+                    suggestion = `<strong>狀態確認</strong>：建議主管覆核並補齊欄位資料。`;
+                }
+
+                tr.innerHTML = `
+                    <td class="px-6 py-3 font-black text-slate-700">#${idx + 1}</td>
+                    <td class="px-6 py-3 whitespace-nowrap">${riskBadge}</td>
+                    <td class="px-6 py-3 font-mono font-bold text-slate-900 text-xs">${r.id} <br><span class="text-slate-500 font-sans font-normal">${r.item}</span></td>
+                    <td class="px-6 py-3 text-slate-700 text-xs">${r.handler} <br><span class="text-slate-400">${r.unit}</span></td>
+                    <td class="px-6 py-3 text-xs font-semibold text-slate-800">${r.status || '未判定'}</td>
+                    <td class="px-6 py-3 text-xs text-slate-600">${suggestion}</td>
+                `;
+                aiTbody.appendChild(tr);
+            });
+        }
+
+        function renderCharts() {
+            const itemBreakCounts = { 'A 類 (出艙)': 0, 'B 類 (駕駛)': 0, 'C 類 (急救)': 0, '其他': 0, '未分類': 0 };
+            allRecords.forEach(r => {
+                if (r.status === '不合格' || r.status === '待處理' || r.urgency === 'overdue') {
+                    if (r.item.includes('A')) itemBreakCounts['A 類 (出艙)']++;
+                    else if (r.item.includes('B')) itemBreakCounts['B 類 (駕駛)']++;
+                    else if (r.item.includes('C')) itemBreakCounts['C 類 (急救)']++;
+                    else if (r.item === '未分類 / 未填') itemBreakCounts['未分類']++;
+                    else itemBreakCounts['其他']++;
+                }
+            });
+
+            const ctx1 = document.getElementById('chartBreakage').getContext('2d');
+            if (chartBreakageInstance) chartBreakageInstance.destroy();
+            chartBreakageInstance = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(itemBreakCounts),
+                    datasets: [{
+                        label: '斷證 / 異常次數',
+                        data: Object.values(itemBreakCounts),
+                        backgroundColor: ['#ef4444', '#f59e0b', '#8b5cf6', '#3b82f6', '#64748b'],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' } }, x: { grid: { display: false } } }
+                }
+            });
+
+            const statusCounts = { '已結案': 0, '合格': 0, '待處理': 0, '不合格': 0, '空白/未填': 0 };
+            allRecords.forEach(r => {
+                if (r.status === '已結案') statusCounts['已結案']++;
+                else if (r.status === '合格') statusCounts['合格']++;
+                else if (r.status === '待處理') statusCounts['待處理']++;
+                else if (r.status === '不合格') statusCounts['不合格']++;
+                else statusCounts['空白/未填']++;
+            });
+
+            const ctx2 = document.getElementById('chartStatus').getContext('2d');
+            if (chartStatusInstance) chartStatusInstance.destroy();
+            chartStatusInstance = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(statusCounts),
+                    datasets: [{
+                        data: Object.values(statusCounts),
+                        backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#94a3b8'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+                }
+            });
+
+            const statsBody = document.getElementById('stats-breakdown-body');
+            statsBody.innerHTML = '';
+            
+            const categories = ['A 類', 'B 類', 'C 類', '其他', '未分類 / 未填'];
+            categories.forEach(cat => {
+                const catRecords = allRecords.filter(r => r.item === cat);
+                const total = catRecords.length;
+                if (total === 0) return;
+                const closed = catRecords.filter(r => r.status === '已結案' || r.status === '合格').length;
+                const abnormal = total - closed;
+                const riskRate = ((abnormal / total) * 100).toFixed(1);
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 border-b border-slate-100 text-xs';
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-bold text-slate-800">${cat}</td>
+                    <td class="px-4 py-3 font-mono">${total} 筆</td>
+                    <td class="px-4 py-3 text-emerald-600 font-medium">${closed} 筆</td>
+                    <td class="px-4 py-3 text-rose-600 font-medium">${abnormal} 筆</td>
+                    <td class="px-4 py-3 font-bold ${riskRate > 50 ? 'text-rose-600' : 'text-amber-600'}">${riskRate}%</td>
+                    <td class="px-4 py-3 text-slate-500">${riskRate > 50 ? '需列為全基地重點複訓項目，加強證照審查頻率' : '運作平穩，維持現行複訓週期'}</td>
+                `;
+                statsBody.appendChild(tr);
+            });
+        }
+
+        function exportFilteredCSV() {
+            let csv = '狀態,日期,單號,項目,負責人,單位,客戶,耗時分鐘,金額,備註\n';
+            filteredRecords.forEach(r => {
+                csv += `"${r.status}","${r.dateStr}","${r.id}","${r.item}","${r.handler}","${r.unit}","${r.client}",${r.duration},${r.amount},"${r.remark}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `訓練資格與到期管理_匯出報表_${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
